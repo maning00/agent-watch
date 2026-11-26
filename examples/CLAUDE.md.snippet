@@ -1,0 +1,5 @@
+When starting long-running background work, add its target with `aw add` in the
+same command batch. On an aw notice, inspect the named target and use the event
+sequence range to avoid repeating completed actions. Handle failures, errors,
+stalls and completion as described in `docs/protocol.md`. If no action is
+needed, reply briefly and do not run additional tools.

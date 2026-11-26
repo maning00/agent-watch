@@ -1,0 +1,39 @@
+# agent-watch
+
+`aw` watches long-running background work and records useful state changes as
+events. It uses Python's standard library and stores runtime data separately
+from the source tree.
+
+The daemon polls targets, keeps a sequence-numbered event log, and delivers
+events to a Claude Code session or a configured push adapter. See
+[the target reference](docs/targets.md), [agent setup](docs/agents.md), and
+[the event protocol](docs/protocol.md).
+
+## Quick start
+
+Python 3.8 or newer is required. Install from a checkout with:
+
+```sh
+pipx install .
+```
+
+Or copy `aw.py` to a directory on `PATH` as `aw`; keep it executable.
+
+For Claude Code, add this hook to its settings:
+
+```json
+{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"aw hook","asyncRewake":true,"timeout":3600}]}]}}
+```
+
+Add a target in the same command batch that starts the work:
+
+```sh
+aw add pid:1234 name=build log=/tmp/build.log stall=15m
+```
+
+In a Codex session, start the Codex app server, then run `aw add ...` in that
+session; `aw` reads `CODEX_THREAD_ID` automatically. No adapter setup is needed.
+
+Use `aw status` to inspect targets and `aw check` to see pending events. More
+examples and configuration are in [agent setup](docs/agents.md),
+[target reference](docs/targets.md), and [event protocol](docs/protocol.md).

@@ -1,0 +1,104 @@
+# Agent integrations
+
+Each set has one delivery mode. Inspect or change it with `aw status` and
+`aw deliver --set NAME ...`.
+
+## Claude Code
+
+Use the `Stop` hook with `asyncRewake: true` and `aw hook` as the command. The
+hook waits for a due event or a heartbeat, writes the batch to standard error,
+advances the cursor, and exits 2 to request a wake. Claude Code's hook contract
+means this path is at-most-once: if the host does not deliver the wake, the
+cursor has already advanced. The events remain available through `aw log`.
+
+Add this to Claude Code settings, then start a new session:
+
+```json
+{
+  "hooks": {
+    "Stop": [{
+      "hooks": [{
+        "type": "command",
+        "command": "aw hook",
+        "asyncRewake": true,
+        "timeout": 3600
+      }]
+    }]
+  }
+}
+```
+
+After a `/clear` or a new session, run `aw adopt --set NAME` to assign that set
+to the current Claude session again.
+
+Each wake is one request that reads the session context again. With a one-hour
+prompt-cache TTL, a heartbeat just under 60 minutes can reuse the cached context;
+with a five-minute TTL, each wake after that window writes the context again.
+`AW_HB` controls the heartbeat interval.
+
+## Codex
+
+In a Codex session, `CODEX_THREAD_ID` is used when creating a set. For example:
+
+```sh
+aw add pid:1234 name=analysis log=/tmp/analysis.log
+```
+
+The daemon sends due batches with `codex queue --remote unix:// --resume`.
+The Codex app-server daemon must run on the same host as the aw data directory.
+`Queued message <id>` confirms that the message entered the queue; it does not
+confirm that the agent processed it. Push delivery is at-least-once and may
+repeat after a crash or an uncertain timeout. The summary includes a sequence
+range so integrations can deduplicate.
+
+Use a Codex binary compatible with the app server. Set `AW_CODEX_BIN` or
+`[codex] bin` in the config file to select it. `aw doctor` checks that the
+binary can report its version and that the app-server control socket exists.
+
+## Command adapter
+
+Use an executable that reads the summary from standard input and exits with:
+
+- `0` when the batch was accepted;
+- `75` when it should be retried;
+- any other nonzero code when it cannot be retried.
+
+For example:
+
+```sh
+aw deliver --set batch command --timeout 45 -- ./notify.sh
+```
+
+The adapter runs in the set directory. `AW_SET`, `AW_SEQ_FIRST`, `AW_SEQ_LAST`
+and `AW_EVENTS_FILE` identify the batch. The JSON event file is mode `0600` in
+`outbox/`; it is removed after success and replaced on a later attempt after a
+failure. A timeout is retried. Commands can run more than once, so use the
+sequence range for idempotency. Do not use `--resume` to attach a separate
+command-driven session while its interactive interface is open.
+
+## Other clients
+
+Cursor CLI has no supported adapter in this release. Use `aw check` or
+`aw wait --set NAME` to consume pull-mode events, or use the command adapter for
+a pipeline.
+
+## Configuration
+
+The default config file is `~/.config/aw/config.ini`; set `AW_CONFIG` to use a
+different file.
+
+```ini
+[hosts]
+cluster = me@login.cluster.example.org
+
+[ssh]
+args = ssh -o BatchMode=yes -o ConnectTimeout=15
+
+[codex]
+bin = /path/to/codex
+```
+
+`AW_HOST_<alias>`, `AW_SSH` and `AW_CODEX_BIN` override file values. `AW_DATA`
+selects the state directory. A state directory belongs to one host. If your
+home directory is shared across login hosts, use a distinct `AW_DATA` path per
+host or keep aw on one host; remote targets still work through SSH.
