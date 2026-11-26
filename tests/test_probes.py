@@ -68,7 +68,7 @@ class ProbeTest(unittest.TestCase):
                               'RestartCount': 0}]))
         """)
         with mock.patch.dict(os.environ, {"PATH": self.tmp.name + os.pathsep + self.old_path}):
-            result = aw.probe_docker("fake-container", None, 0)
+            result = aw.probe_docker("fake-container", None, 0, {})
         self.assertEqual(result["Status"], "running")
 
 

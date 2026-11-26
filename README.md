@@ -6,7 +6,8 @@ from the source tree.
 
 The daemon polls targets, keeps a sequence-numbered event log, and delivers
 events to a Claude Code session or a configured push adapter. See
-[the target reference](docs/targets.md), [agent setup](docs/agents.md), and
+[the target reference](docs/targets.md), [configuration](docs/config.md),
+[agent setup](docs/agents.md), and
 [the event protocol](docs/protocol.md).
 
 ## Quick start
@@ -37,3 +38,8 @@ session; `aw` reads `CODEX_THREAD_ID` automatically. No adapter setup is needed.
 Use `aw status` to inspect targets and `aw check` to see pending events. More
 examples and configuration are in [agent setup](docs/agents.md),
 [target reference](docs/targets.md), and [event protocol](docs/protocol.md).
+
+For other schedulers and services, use a [`cmd:` status probe](docs/targets.md#command-probes).
+Sets are intended for a few to tens of targets. Keep state on local disk and
+schedule `aw ensure` every five minutes for push delivery health warnings; see
+[agent setup](docs/agents.md#daemon-health).

@@ -18,6 +18,7 @@ import aw
 
 class PushTest(unittest.TestCase):
     def setUp(self):
+        self.old_umask = os.umask(0o077)
         self.tmp = tempfile.TemporaryDirectory()
         self.old = aw.DATA, aw.SETS, aw.CODEX_BIN
         aw.DATA = self.tmp.name
@@ -29,6 +30,7 @@ class PushTest(unittest.TestCase):
         self.addCleanup(self.cleanup)
 
     def cleanup(self):
+        os.umask(self.old_umask)
         aw.DATA, aw.SETS, aw.CODEX_BIN = self.old
         self.tmp.cleanup()
 

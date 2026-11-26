@@ -69,7 +69,11 @@ For example:
 aw deliver --set batch command --timeout 45 -- ./notify.sh
 ```
 
-The adapter runs in the set directory. `AW_SET`, `AW_SEQ_FIRST`, `AW_SEQ_LAST`
+The adapter runs in the set directory. Before execution, aw checks the private
+data/set directory chain and checks ownership, permissions and regular-file type
+on the same opened `delivery` descriptor. A symlink or unsafe command delivery
+configuration pauses delivery with a fatal error; inspect and fix it before
+resuming. `AW_SET`, `AW_SEQ_FIRST`, `AW_SEQ_LAST`
 and `AW_EVENTS_FILE` identify the batch. The JSON event file is mode `0600` in
 `outbox/`; it is removed after success and replaced on a later attempt after a
 failure. A timeout is retried. Commands can run more than once, so use the
@@ -82,23 +86,34 @@ Cursor CLI has no supported adapter in this release. Use `aw check` or
 `aw wait --set NAME` to consume pull-mode events, or use the command adapter for
 a pipeline.
 
-## Configuration
+## Daemon health
 
-The default config file is `~/.config/aw/config.ini`; set `AW_CONFIG` to use a
-different file.
+For push delivery (Codex or command), schedule `aw ensure` on the data host every
+five minutes, for example with cron:
 
-```ini
-[hosts]
-cluster = me@login.cluster.example.org
-
-[ssh]
-args = ssh -o BatchMode=yes -o ConnectTimeout=15
-
-[codex]
-bin = /path/to/codex
+```cron
+*/5 * * * * /absolute/path/aw ensure >>/local/path/aw-ensure.log 2>&1
 ```
 
-`AW_HOST_<alias>`, `AW_SSH` and `AW_CODEX_BIN` override file values. `AW_DATA`
-selects the state directory. A state directory belongs to one host. If your
-home directory is shared across login hosts, use a distinct `AW_DATA` path per
-host or keep aw on one host; remote targets still work through SSH.
+Set the same `AW_DATA` and `AW_CONFIG` in that job's environment as for the
+daemon. `ensure` starts a missing daemon, then reports persistent DOWN or STUCK
+through each set's push destination. Retry/backoff and fatal pauses apply to
+health warnings too. `aw ensure` exits nonzero if a launch attempt fails or the
+daemon is unhealthy, so timer jobs can detect a failure. An observed launch
+failure is an immediate DOWN warning, deduplicated by episode. Successful health
+delivery does not acknowledge events.
+For command adapters, a health batch has an empty JSON event list and empty
+`AW_SEQ_FIRST` / `AW_SEQ_LAST`; handle it separately from sequence deduplication.
+
+Pull waiters check every 30 seconds and send at most one health warning per
+outage episode, including current pending events. Streams print one warning per
+episode. A quickly self-healed outage sends no warning. STUCK requires
+`kill -KILL <pid>`, then `aw ensure`; for DOWN, inspect `daemon.log`.
+
+Keep `AW_DATA` on a local disk: if the state filesystem hangs, neither the daemon
+nor a consumer can reliably report health. A data directory belongs to one
+host. On another host, aw gives a local diagnostic without changing shared
+leases, health markers or cursors. Choose separate local data directories when
+using several hosts. Remote targets still work through SSH.
+
+See [configuration](config.md) for all settings and restart instructions.

@@ -54,6 +54,7 @@ class OfflineEndToEndTest(unittest.TestCase):
                 print('JobId=%s %s' % (job, state))
             """),
             'AW_SACCT': self.executable('sacct', """
+                import sys
                 sys.exit(0)
             """),
             'PATH': self.bin + os.pathsep + os.environ.get('PATH', ''),
@@ -155,7 +156,8 @@ class OfflineEndToEndTest(unittest.TestCase):
                         (message is None or message in e['msg'])]
             return bool(found)
 
-        self.assertTrue(self.wait_until(match, timeout), 'missing %s event for %s' % (typ, name))
+        self.assertTrue(self.wait_until(match, timeout), 'missing %s event for %s; events=%r; state=%s' %
+                        (typ, name, self.events(), aw.read(os.path.join(aw.SETS, 'events', 'state.json'))))
         return found[-1]
 
     def test_event_state_machine_and_hook_delivery(self):
@@ -206,10 +208,10 @@ class OfflineEndToEndTest(unittest.TestCase):
         rc_file = os.path.join(self.tmp.name, 'rc.txt')
         self.add('pid:' + str(rc_child.pid), 'name=rc-exit', 'rc=' + rc_file, 'stall=0')
         self.wait_event('ADDED', 'rc-exit')
-        rc_child.terminate()
-        rc_child.wait()
         with open(rc_file, 'w') as f:
             f.write('7\n')
+        rc_child.terminate()
+        rc_child.wait()
         self.wait_event('FAIL', 'rc-exit', 'rc=7')
 
         done_child = self.child()

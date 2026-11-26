@@ -13,13 +13,17 @@ import aw
 
 class DeliveryModelTest(unittest.TestCase):
     def setUp(self):
+        self.old_umask = os.umask(0o077)
         self.tmp = tempfile.TemporaryDirectory()
-        self.old_sets = aw.SETS
-        aw.SETS = self.tmp.name
-        os.makedirs(os.path.join(aw.SETS, "demo"))
+        self.old_data, self.old_sets = aw.DATA, aw.SETS
+        aw.DATA = self.tmp.name
+        aw.SETS = os.path.join(aw.DATA, "sets")
+        os.makedirs(os.path.join(aw.SETS, "demo"), mode=0o700)
+        os.chmod(aw.SETS, 0o700)
 
     def tearDown(self):
-        aw.SETS = self.old_sets
+        os.umask(self.old_umask)
+        aw.DATA, aw.SETS = self.old_data, self.old_sets
         self.tmp.cleanup()
 
     def test_plan_waits_for_non_info_event_then_includes_all(self):
