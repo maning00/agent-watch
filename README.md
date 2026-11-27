@@ -12,7 +12,8 @@ events to a Claude Code session or a configured push adapter. See
 
 ## Quick start
 
-Python 3.8 or newer is required. Install from a checkout with:
+Python 3.10 or newer is required, also as `python3` on remote hosts probed
+over SSH. Install from a checkout with:
 
 ```sh
 pipx install .

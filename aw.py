@@ -531,8 +531,8 @@ def rehost_data():
 def doctor():
     problems = 0
     print('Python: %s' % sys.version.split()[0])
-    if sys.version_info < (3, 8):
-        print('ERROR Python 3.8 or newer is required')
+    if sys.version_info < (3, 10):
+        print('ERROR Python 3.10 or newer is required')
         problems += 1
     print('Data: %s' % os.path.realpath(DATA))
     try:

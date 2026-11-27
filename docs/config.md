@@ -1,6 +1,7 @@
 # Configuration
 
-aw requires Python 3.8 or newer and uses only the standard library. Linux is
+aw requires Python 3.10 or newer and uses only the standard library. Remote
+hosts probed over SSH need `python3` 3.10 or newer as well. Linux is
 supported; macOS is best effort. Sets normally contain a few to tens of targets.
 
 The config file is `$AW_CONFIG`, defaulting to `~/.config/aw/config.ini`.
