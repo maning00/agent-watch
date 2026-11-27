@@ -31,6 +31,22 @@ Add this to Claude Code settings, then start a new session:
 After a `/clear` or a new session, run `aw adopt --set NAME` to assign that set
 to the current Claude session again.
 
+Running `aw hook` or `aw wait` by hand from a shell inside a Claude session
+inherits `CLAUDE_CODE_SESSION_ID` and, by default, replaces that session's current
+waiter. The replaced waiter exits; `aw wait` prints the "superseded" notice.
+Re-arm the normal waiter after a manual test. To isolate tests, use a separate
+test set and clear inherited identity variables, or set a test identity:
+
+```sh
+env -u CLAUDE_CODE_SESSION_ID -u AW_SESSION -u CODEX_THREAD_ID aw wait --set test-set
+env AW_SESSION=claude:aw-test aw hook </dev/null
+```
+
+The first command needs an unowned test set; the second needs a set owned by
+`claude:aw-test`. `AW_SESSION` overrides the inherited Claude session variable.
+A `session_id` supplied in hook JSON takes precedence over environment variables,
+so use empty stdin for manual hook tests as shown above.
+
 Each wake is one request that reads the session context again. With a one-hour
 prompt-cache TTL, a heartbeat just under 60 minutes can reuse the cached context;
 with a five-minute TTL, each wake after that window writes the context again.

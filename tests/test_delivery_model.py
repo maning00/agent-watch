@@ -61,9 +61,61 @@ class DeliveryModelTest(unittest.TestCase):
         self.assertIn("more (aw log)", summary)
 
     def test_wait_footer_is_agent_neutral(self):
-        footer = aw.digest([], [], 0, 'wait')
-        self.assertIn('re-run: %s wait' % os.path.realpath(aw.__file__), footer)
-        self.assertNotIn('Bash', footer)
+        for selected in (None, 'demo'):
+            with self.subTest(selected=selected):
+                footer = aw.digest([], [], 0, 'wait', selected_set=selected)
+                expected = 're-run: %s wait%s' % (os.path.realpath(aw.__file__),
+                                                ' --set demo' if selected else '')
+                self.assertEqual(footer.splitlines()[-1], expected)
+                self.assertNotIn('Bash', footer)
+
+    def test_heartbeat_delivers_not_yet_due_start_and_end_as_pending_events(self):
+        with mock.patch.object(aw, 'now', return_value=3220):
+            state = aw.SetState('demo')
+            state.emit('START', 'first', 'running')
+            state.emit('END', 'second', 'finished')
+            state.flush()
+        identity = {'agent': 'none', 'id': ''}
+        with mock.patch.object(aw, 'now', return_value=3300):
+            self.assertIsNone(aw.plan(aw.load_events('demo', 0), aw.now()))
+            summary = aw.deliver_pull(['demo'], identity, 'wait', heartbeat=True, quiet_for=3300)
+            empty = aw.digest([], [], quiet_for=3300)
+        self.assertEqual(summary.splitlines()[0],
+                         '[aw 00:55Z] heartbeat after 55m; 2 pending event(s), not yet due:')
+        self.assertIn('START', summary)
+        self.assertIn('END', summary)
+        self.assertEqual(aw.ack_cursor('demo')[0], 2)
+        self.assertEqual(empty.splitlines()[0], '[aw 00:55Z] QUIET: no events for 55m (heartbeat)')
+
+    def test_manual_waiter_identity_isolation_and_hook_input_precedence(self):
+        live = {'agent': 'claude', 'id': 'live-session'}
+        test = {'agent': 'claude', 'id': 'test-session'}
+        none = {'agent': 'none', 'id': ''}
+        with mock.patch.dict(os.environ, {'CLAUDE_CODE_SESSION_ID': live['id']}, clear=True), \
+                mock.patch.object(aw, 'waiter', return_value=0) as waiter:
+            aw._main(['wait'])
+            waiter.assert_called_with('wait', live, None)
+            self.assertEqual(aw.lease_name(live), 'live-session')
+            with mock.patch.object(aw.sys, 'stdin', io.StringIO('')):
+                aw._main(['hook'])
+            waiter.assert_called_with('hook', live)
+            with mock.patch.dict(os.environ, {}, clear=True):
+                aw._main(['wait', '--set', 'test-set'])
+                waiter.assert_called_with('wait', none, 'test-set')
+                self.assertEqual(aw.lease_name(none, 'test-set'), 'set-test-set')
+                with mock.patch.object(aw.sys, 'stdin', io.StringIO('')):
+                    aw._main(['hook'])
+                waiter.assert_called_with('hook', none)
+            with mock.patch.dict(os.environ, {'AW_SESSION': 'claude:test-session'}):
+                aw._main(['wait'])
+                waiter.assert_called_with('wait', test, None)
+                self.assertEqual(aw.lease_name(test), 'test-session')
+                with mock.patch.object(aw.sys, 'stdin', io.StringIO('')):
+                    aw._main(['hook'])
+                waiter.assert_called_with('hook', test)
+                with mock.patch.object(aw.sys, 'stdin', io.StringIO('{"session_id":"live-session"}')):
+                    aw._main(['hook'])
+                waiter.assert_called_with('hook', live)
 
     def test_codex_adopt_and_target_edits_use_identity_and_delivery_lock(self):
         lock_calls = []

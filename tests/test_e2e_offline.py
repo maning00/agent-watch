@@ -267,7 +267,8 @@ class OfflineEndToEndTest(unittest.TestCase):
         self.assertIn('superseded', old_out + old_err)
         new_out, new_err = newer.communicate(timeout=3)
         self.assertEqual(newer.returncode, 0, new_err)
-        self.assertIn('QUIET', new_out)
+        self.assertIn('heartbeat', new_out)
+        self.assertIn('re-run: %s wait --set waiting' % os.path.realpath(aw.__file__), new_out)
 
     def cli_env(self, identity):
         env = self.env.copy()

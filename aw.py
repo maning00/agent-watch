@@ -8,7 +8,9 @@ Consumers deliver the events not yet acknowledged to the owning session:
   aw hook    Stop-hook entry (asyncRewake): blocks until events or heartbeat
   aw wait    the same for a background Bash command (exit 0 = deliver; re-arm needed)
   aw stream  Monitor mode: print events as they come, exit before the 30-min Monitor cap
-  aw check   print pending events + status + whether a waiter is armed, never blocks
+  aw check   deliver and acknowledge pending pull events + status, never blocks
+             acknowledged events will not be delivered again by a hook or waiter
+  aw log / aw status  read-only event history / target status
 Target editing: aw add / aw rm, or edit the targets file directly (picked up next poll).
 See docs/protocol.md for the event protocol.
 """
@@ -1570,7 +1572,7 @@ def plan(pending, now_t):
 
 
 def deliver_pull(sets, identity, mode, heartbeat=False, quiet_for=None, allow_unowned=False,
-                 lease=None, health=None):
+                 lease=None, health=None, selected_set=None):
     with ExitStack() as stack:
         for name in sorted(sets):
             stack.enter_context(locked('set-' + name))
@@ -1602,7 +1604,8 @@ def deliver_pull(sets, identity, mode, heartbeat=False, quiet_for=None, allow_un
         if batch is None and not heartbeat and not warning:
             return None
         selected = batch if batch is not None else events
-        text = digest(valid, selected, quiet_for if heartbeat and batch is None else None, mode)
+        text = digest(valid, selected, quiet_for if heartbeat and batch is None else None, mode,
+                      selected_set=selected_set)
         if warning:
             text = warning + '\n' + text
         log_delivery(identity['id'], mode, text)
@@ -1661,12 +1664,12 @@ def active_count(name):
     return len(act)
 
 
-def digest(sets, evs, quiet_for=None, mode='hook'):
+def digest(sets, evs, quiet_for=None, mode='hook', selected_set=None):
     out = []
     if evs:
         urg = sum(1 for e in evs if e['cls'] == 'urgent')
         if quiet_for is not None:
-            out.append('[aw %sZ] QUIET: no wake-worthy event for %s (heartbeat); %d info event(s):'
+            out.append('[aw %sZ] heartbeat after %s; %d pending event(s), not yet due:'
                        % (hm(), dur(quiet_for), len(evs)))
         else:
             out.append('[aw %sZ] %d event(s)%s' % (hm(), len(evs), ', %d urgent' % urg if urg else ''))
@@ -1683,7 +1686,8 @@ def digest(sets, evs, quiet_for=None, mode='hook'):
             out.append('active[%s]: %s' % (name, ' | '.join(act[:8]) + (' | +%d more' % (len(act) - 8) if len(act) > 8 else '') if act else 'none'))
     out.append('daemon: ' + daemon_health()['text'])
     if mode == 'wait':
-        out.append('re-run: %s wait' % os.path.realpath(__file__))
+        out.append('re-run: %s wait%s' % (os.path.realpath(__file__),
+                                        ' --set ' + selected_set if selected_set else ''))
     return '\n'.join(out)
 
 
@@ -1949,7 +1953,8 @@ def waiter(mode, identity, selected=None):
         if fire:
             heartbeat = not due and now() - t0 >= HB and nact > 0
             text = deliver_pull(sets, identity, mode, heartbeat, now() - t0, allow_unowned,
-                                (key, me), health if nact > 0 and fresh_health else None)
+                                (key, me), health if nact > 0 and fresh_health else None,
+                                selected_set=selected)
             if text is None:
                 time.sleep(3 if POLL >= 10 else 1)
                 continue

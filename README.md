@@ -35,7 +35,9 @@ aw add pid:1234 name=build log=/tmp/build.log stall=15m
 In a Codex session, start the Codex app server, then run `aw add ...` in that
 session; `aw` reads `CODEX_THREAD_ID` automatically. No adapter setup is needed.
 
-Use `aw status` to inspect targets and `aw check` to see pending events. More
+`aw check` delivers and acknowledges pending pull-mode events; the hook or a
+waiter will not deliver them again. Use `aw log` (event history) or `aw status`
+(target status) for a read-only look. In push mode, `aw check` is read-only. More
 examples and configuration are in [agent setup](docs/agents.md),
 [target reference](docs/targets.md), and [event protocol](docs/protocol.md).
 

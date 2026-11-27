@@ -454,6 +454,8 @@ class ReviewFixTest(Workspace):
             aw.cmd_check(self.identity, 'demo')
         self.assertIn('NOTE', output.getvalue())
         self.assertNotIn('QUIET', output.getvalue())
+        self.assertEqual(aw.ack_cursor('demo')[0], 1)
+        self.assertFalse(aw.load_events('demo', aw.ack_cursor('demo')))
 
     def test_scheduler_pauses_nonregular_delivery_in_the_locked_worker(self):
         os.mkdir(os.path.join(self.directory, 'delivery'))

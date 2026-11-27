@@ -29,6 +29,11 @@ includes all currently pending events in that set. The normal coalescing windows
 are 75 seconds for urgent events, 150 seconds for normal events and 300 seconds
 for starts.
 
+`aw check` delivers and acknowledges pending pull-mode events immediately, even
+before their coalescing windows expire. They will not be delivered again by the
+hook or a waiter. Use `aw log` for read-only event history or `aw status` for
+read-only target status. In push mode, `aw check` does not acknowledge events.
+
 When no action is needed, acknowledge the notice briefly without running more
 tools. Push adapters report acceptance by the delivery interface, not task
 completion. Their retry policy can repeat an uncertain delivery.
