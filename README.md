@@ -21,10 +21,14 @@ pipx install .
 
 Or copy `aw.py` to a directory on `PATH` as `aw`; keep it executable.
 
-For Claude Code, add this hook to its settings:
+For Claude Code, add these hooks to its settings. `StopFailure` covers turns
+that end in an API error, which skip `Stop`:
 
 ```json
-{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"aw hook","asyncRewake":true,"timeout":3600}]}]}}
+{"hooks":{
+  "Stop":[{"hooks":[{"type":"command","command":"aw hook","asyncRewake":true,"timeout":3600}]}],
+  "StopFailure":[{"hooks":[{"type":"command","command":"aw hook","asyncRewake":true,"timeout":3600}]}]
+}}
 ```
 
 Add a target in the same command batch that starts the work:

@@ -5,7 +5,7 @@
 One daemon per host polls every target listed in $AW_DATA/sets/<set>/targets and appends
 meaningful transitions to $AW_DATA/sets/<set>/events.log (JSON lines, seq-numbered).
 Consumers deliver the events not yet acknowledged to the owning session:
-  aw hook    Stop-hook entry (asyncRewake): blocks until events or heartbeat
+  aw hook    Stop/StopFailure hook entry (asyncRewake): blocks until events or heartbeat
   aw wait    the same for a background Bash command (exit 0 = deliver; re-arm needed)
   aw stream  Monitor mode: print events as they come, exit before the 30-min Monitor cap
   aw check   deliver and acknowledge pending pull events + status, never blocks

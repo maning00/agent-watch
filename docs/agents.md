@@ -5,11 +5,14 @@ Each set has one delivery mode. Inspect or change it with `aw status` and
 
 ## Claude Code
 
-Use the `Stop` hook with `asyncRewake: true` and `aw hook` as the command. The
-hook waits for a due event or a heartbeat, writes the batch to standard error,
-advances the cursor, and exits 2 to request a wake. Claude Code's hook contract
-means this path is at-most-once: if the host does not deliver the wake, the
-cursor has already advanced. The events remain available through `aw log`.
+Use the `Stop` and `StopFailure` hooks with `asyncRewake: true` and `aw hook` as
+the command. Claude Code runs `StopFailure` instead of `Stop` when a turn ends
+in an API error. Without it, a turn that an `aw` wake started and an API error
+ended leaves no waiter until the next user message. The hook waits for a due
+event or a heartbeat, writes the batch to standard error, advances the cursor,
+and exits 2 to request a wake. Claude Code's hook contract means this path is
+at-most-once: if the host does not deliver the wake, the cursor has already
+advanced. The events remain available through `aw log`.
 
 Add this to Claude Code settings, then start a new session:
 
@@ -17,6 +20,14 @@ Add this to Claude Code settings, then start a new session:
 {
   "hooks": {
     "Stop": [{
+      "hooks": [{
+        "type": "command",
+        "command": "aw hook",
+        "asyncRewake": true,
+        "timeout": 3600
+      }]
+    }],
+    "StopFailure": [{
       "hooks": [{
         "type": "command",
         "command": "aw hook",
